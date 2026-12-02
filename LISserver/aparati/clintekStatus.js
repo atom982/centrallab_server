@@ -56,18 +56,51 @@ module.exports = {
                                     console.log("rezultat");
                                     //'R|5|5^^^Glu|norm|mg/dl||||||autologin|20190208112929|20190208113034',
                                     //O|1|K001M90208|^^^^SAMPLE||R||||||X|||20190209055710'
-                                    var result = (element.split("|")[3] || "").split(",")
+                                    var polja = (element.split("|")[3] || "").split(",").map(function (p) { return p.trim() })
 
-                                    console.log(result)
+                                    console.log(polja)
+
+                                    // Polja se traže po oznakama, ne po fiksnim pozicijama - aparat zna poslati
+                                    // dodatna prazna polja (npr. 3 prazna prije "Multistix 10 SG"), pa se sve pomjeri.
+                                    // Primjer: 9737,02-12-2070,11:11,71130,,U005B61202,,,,Multistix 10 SG,Yellow,Clear,GLU,Negative,,BIL,...
+                                    var vrijednost = function (oznaka) {
+                                      var i = polja.indexOf(oznaka)
+                                      return (i >= 0 && i + 1 < polja.length) ? polja[i + 1] : ""
+                                    }
+                                    var iMarker = polja.indexOf('71130')
+                                    var sidPolje = ''
+                                    if (iMarker >= 0) {
+                                      for (var x = iMarker + 1; x < polja.length; x++) {
+                                        if (polja[x]) { sidPolje = polja[x]; break }
+                                      }
+                                    }
+                                    var iGLU = polja.indexOf('GLU')
 
                                     // Zaštita: nepotpun/neispravan zapis (npr. poruka prekinuta po TCP chunkovima)
                                     // ne smije srušiti server - preskoči ga.
-                                    if (result.length < 38) {
-                                      console.log("ClintekStatus: nepotpun zapis (" + result.length + " polja, očekivano >= 38) - preskačem.")
+                                    if (!sidPolje || iGLU < 2 || polja.indexOf('LEU') < 0) {
+                                      console.log("ClintekStatus: nepotpun/neprepoznat zapis (sid: '" + sidPolje + "', GLU idx: " + iGLU + ") - preskačem.")
                                       console.log(JSON.stringify(element))
                                       neispravan = true
                                       break;
                                     }
+
+                                    // Mapiraj u stari raspored indeksa koji koristi ostatak parsera
+                                    var result = []
+                                    for (var y = 0; y < 38; y++) result.push("")
+                                    result[2]  = sidPolje
+                                    result[7]  = polja[iGLU - 2]   // boja (polje prije bistrine)
+                                    result[8]  = polja[iGLU - 1]   // bistrina (polje prije GLU)
+                                    result[10] = vrijednost('GLU')
+                                    result[13] = vrijednost('BIL')
+                                    result[16] = vrijednost('KET')
+                                    result[19] = vrijednost('SG')
+                                    result[22] = vrijednost('BLD')
+                                    result[25] = vrijednost('pH')
+                                    result[28] = vrijednost('PRO')
+                                    result[31] = vrijednost('URO')
+                                    result[34] = vrijednost('NIT')
+                                    result[37] = vrijednost('LEU')
 
                                     sid = result[2]
                                     console.log(sid)

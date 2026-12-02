@@ -101,6 +101,7 @@ class lisServer {
       var emerald = ''
       var eliteframe = ''
       var clintekStatus = ''
+      var astmVeza = false // true kad se na ovoj konekciji pojavi ASTM promet (npr. Centaur XPT na Clintek portu)
       //--------------------------------------------CLIENT
   //     var retrying = false;
 
@@ -260,7 +261,15 @@ class lisServer {
 //------------- ClintekStatus blok
 // Samo na portu označenom kao Clinitek (ranije je svaki podatak sa bilo kojeg aparata
 // koji sadrži '71130', npr. timestamp 20261127113012, završavao u Clinitek parseru).
-if (clintekPort) {
+// Clinitek Status šalje čisti CSV (bez ENQ i ASTM frame-ova). Ako na ovoj konekciji stigne
+// ENQ ili ASTM header frame (npr. Centaur XPT spojen na isti port), konekcija je ASTM i
+// Clintek parser se za nju trajno isključuje - inače se ASTM podaci miješaju u Clintek buffer.
+if (clintekPort && !astmVeza && (data.includes('\u0005') || /\u0002[0-7]H\|/.test(data))) {
+  astmVeza = true
+  clintekStatus = ''
+  console.log(aparat + ': ASTM promet na Clintek portu (' + client.address + ') - Clintek parser isključen za ovu konekciju.')
+}
+if (clintekPort && !astmVeza) {
   // Bufferuj sve sa ovog porta, da se ne izgubi početak zapisa koji stigne prije chunka sa '71130'
   clintekStatus += data
   var zadnjiCR = clintekStatus.lastIndexOf('\r')
